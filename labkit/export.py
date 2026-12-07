@@ -62,8 +62,24 @@ def fetch_converter(dest: Path | None = None) -> Path:
 
 
 def fetch_binaries() -> dict:
-    """Linux/Colab: download the prebuilt CPU build of the pinned tag (no compile)."""
-    if platform.system() != "Linux":
+    """Linux/Colab/Windows: download the prebuilt build of the pinned tag (no compile)."""
+    sys_name = platform.system()
+    if sys_name == "Windows":
+        dest = ROOT / ".llama-bin"
+        if not list(dest.rglob("llama-server.exe")):
+            import zipfile
+            dest.mkdir(exist_ok=True)
+            flavour = "win-vulkan-x64" if shutil.which("nvidia-smi") else "win-cpu-x64"
+            url = (f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA_TAG}/"
+                   f"llama-{LLAMA_TAG}-bin-{flavour}.zip")
+            zf_path = dest / "llama.zip"
+            print(f"downloading {url}")
+            urllib.request.urlretrieve(url, zf_path)
+            with zipfile.ZipFile(zf_path) as zf:
+                zf.extractall(dest)
+        exe = {p.name.lower(): str(p) for p in dest.rglob("llama-*.exe") if p.is_file()}
+        return {"quantize": exe.get("llama-quantize.exe"), "server": exe.get("llama-server.exe")}
+    if sys_name != "Linux":
         raise RuntimeError("on macOS: `brew install llama.cpp` (ships llama-quantize and llama-server)")
     dest = ROOT / ".llama-bin"
     if not list(dest.rglob("llama-server")):
@@ -103,8 +119,7 @@ class Server:
 
     def __init__(self, binary: str, gguf: Path, port: int = 8090, ctx: int = 32768, gpu_layers: int | None = None):
         # -np 4 slots share -c: 32768 / 4 = 8192 tokens per slot, enough for a 6-step episode
-        self.cmd = [binary, "-m", str(gguf), "--port", str(port), "--jinja", "-c", str(ctx), "-np", "4",
-                    "--log-disable"]
+        self.cmd = [binary, "-m", str(gguf), "--port", str(port), "--jinja", "-c", str(ctx), "-np", "4"]
         if gpu_layers is not None:
             self.cmd += ["-ngl", str(gpu_layers)]
         self.url = f"http://127.0.0.1:{port}"
@@ -118,7 +133,8 @@ class Server:
                 tail = (ROOT / "out" / "llama-server.log").read_bytes().decode(errors="replace")[-800:]
                 raise RuntimeError("llama-server exited: " + tail)
             try:
-                with urllib.request.urlopen(self.url + "/health", timeout=2) as r:
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with opener.open(self.url + "/health", timeout=2) as r:
                     if json.loads(r.read()).get("status") == "ok":
                         return self
             except OSError:

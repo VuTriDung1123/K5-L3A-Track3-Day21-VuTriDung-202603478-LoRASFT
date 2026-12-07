@@ -57,10 +57,10 @@ if a.bench:      # free track
     from labkit import custom
     bench = custom.Bench(a.bench, default_scorer=a.scorer, threshold=a.threshold)
     dev = bench.items[: a.limit or None]
-    before = json.loads((ROOT / "results" / "adapted-custom-zero.json").read_text())
+    before = json.loads((ROOT / "results" / "adapted-custom-zero.json").read_text(encoding="utf-8"))
 else:
     dev = [t for t in data.load_tasks() if t["split"] == "dev" and t["contract"] == a.contract][: a.limit or None]
-    before = json.loads((ROOT / "results" / f"adapted-{a.contract}-zero.json").read_text())
+    before = json.loads((ROOT / "results" / f"adapted-{a.contract}-zero.json").read_text(encoding="utf-8"))
 rows = [before | {"name": "adapted (HF, trước export)"}]
 gpu = 99 if platform.system() == "Darwin" or os.environ.get("N21_GPU_LAYERS") else 0
 for f in files:

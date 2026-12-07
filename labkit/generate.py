@@ -67,7 +67,7 @@ class HFBackend:
         self.tok.padding_side = "left"
         if self.tok.pad_token_id is None:       # some free-track models ship without a pad token
             self.tok.pad_token = self.tok.eos_token
-        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype).to(self.dev)
+        model = AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype, use_kernels=False).to(self.dev)
         if adapter:
             from peft import PeftModel
             model = PeftModel.from_pretrained(model, adapter)
@@ -132,9 +132,10 @@ class ServerBackend:
             body["tools"] = tools
         req = urllib.request.Request(self.url + "/v1/chat/completions", data=json.dumps(body).encode(),
                                      headers={"Content-Type": "application/json"})
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         for attempt in range(3):
             try:
-                with urllib.request.urlopen(req, timeout=300) as resp:
+                with opener.open(req, timeout=300) as resp:
                     j = json.loads(resp.read())
                 break
             except OSError:
