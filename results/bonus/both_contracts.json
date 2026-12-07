@@ -1,0 +1,36 @@
+{
+ "experiment": "train_both_contracts",
+ "k": 3,
+ "config": {
+  "contracts": [
+   "tool",
+   "sql"
+  ],
+  "r": 16,
+  "alpha": 32,
+  "lr": 0.0002,
+  "epochs": 1.0
+ },
+ "rows": 1407,
+ "supervised_share": 0.0376,
+ "trainable_params": 10092544,
+ "wall_s": 1595.8,
+ "tool_zero": {
+  "pass1": 0.9056,
+  "pass_k": 0.8833,
+  "format": 1.0,
+  "tokens_per_solved": 3692
+ },
+ "sql_zero": {
+  "pass1": 0.9389,
+  "pass_k": 0.9,
+  "format": 1.0,
+  "tokens_per_solved": 309
+ },
+ "sql_few": {
+  "pass1": 0.7778,
+  "pass_k": 0.7167,
+  "format": 1.0,
+  "tokens_per_solved": 655
+ }
+}

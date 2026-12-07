@@ -143,8 +143,8 @@ def run_attn_only(k: int = 3, batch_size: int = 16, limit: int | None = None) ->
     """Bonus (+3): attention-only (q_proj,v_proj) parameter-matched to all-linear r=16.
 
     In Qwen3-0.6B:
-      all-linear (7 proj/layer) at r=16 -> ~10.09M trainable params
-      q_proj,v_proj (2 proj/layer) at r=72, alpha=144 -> ~10.32M trainable params (~2.2% diff)
+      all-linear (7 proj/layer) at r=16 -> 10,092,544 trainable params
+      q_proj,v_proj (2 proj/layer) at r=72, alpha=144 -> 10,321,920 trainable params (~2.27% diff; multiple of 8 for Tensor Cores)
     """
     banner("Bonus · Attention-only (q_proj,v_proj, r=72, α=144) vs all-linear (r=16, α=32)")
     out_rel = "adapters/bonus-attn-only"

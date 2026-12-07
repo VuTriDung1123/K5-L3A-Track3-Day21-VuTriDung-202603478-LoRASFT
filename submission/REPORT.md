@@ -50,3 +50,29 @@ Chạy lại đúng 3 file GGUF ở bước 4 trên cùng 30 dev tasks (`k = 3`)
 | `n21-Q4_K_M.gguf` | 0.93 | 0.20 | 0.33 | 0.84 | 5656 | 50/90 "không có câu trả lời cuối" |
 
 **Giải thích:** Khi bỏ `enable_thinking=false`, `llama-server --jinja` dùng mặc định của template Qwen3 trong GGUF (chế độ thinking), làm mất khối `<think>\n\n</think>\n\n` rỗng ở cuối prompt mà adapter đã được train phía sau. Sự lệch prefix giữa training và inference khiến model tự sinh khối `<think>...</think>` dài (đụng trần `max_new_tokens=160` trước khi kịp gọi tool hoặc xuất câu trả lời cuối → 46–50/90 lượt không có câu trả lời cuối), kéo `pass^3` rớt thảm từ `0.93–1.00` xuống chỉ còn `0.20–0.30` và làm tăng chi phí token/task giải được lên `4,374–5,656`.
+
+## 7 · Bonus · So sánh `--target q_proj,v_proj` với `all-linear` ở số tham số tương đương (+3đ)
+
+Train LoRA chỉ trên attention (`q_proj,v_proj`) với `r = 72, α = 144` (chia hết cho 8 cho Tensor Core, giữ tỉ lệ `α/r = 2`) để khớp số tham số trainable với `all-linear (r = 16, α = 32)`, giữ nguyên `lr = 2e-4`, `1 epoch`, `effective_batch = 8` và chấm trên đủ 60 dev tasks/contract (`k = 3`, `results/bonus/attn_only.json`):
+
+| Cấu hình | target modules | r / α | Trainable params | Thời gian train | `tool` pass^1 | `tool` pass^3 | `tool` tok/solved | `sql` (regression) pass^3 |
+|---|---|---|---|---|---|---|---|---|
+| `all-linear` (CP2) | 7 proj/layer (attn + MLP) | 16 / 32 | 10,092,544 (1.67%) | 21.2 phút | 1.00 | 1.00 | 3396 | 0.28 (0.2833) |
+| `attn-only` (Bonus 2) | `q_proj, v_proj` | 72 / 144 | 10,321,920 (1.70%) | 17.9 phút | 0.96 | 0.95 | 3506 | 0.33 (0.3333) |
+
+**Nhận xét:** Dù `q_proj,v_proj` có nhiều hơn ~229k tham số trainable (+2.27%), `all-linear` vẫn đạt kết quả cao hơn rõ rệt trên tác vụ được train (`pass^3 = 1.00` vs `0.95`, ít token/task giải được hơn: `3,396` vs `3,506`). Kết quả này khớp với nhận định của *"LoRA Without Regret"* (Thinking Machines Lab, 2025): trải adapter lên **toàn bộ các tầng tuyến tính (cả attention lẫn MLP)** hiệu quả hơn là dồn rank lớn vào riêng attention. Ngược lại, `attn-only` giữ `sql` nhỉnh hơn nhẹ (`0.33` vs `0.28`) vì không can thiệp vào trọng số MLP gốc.
+
+## 8 · Bonus · Train cả hai contract (`--contracts tool sql`) (+5đ)
+
+Train LoRA `r = 16, α = 32, all-linear, lr = 2e-4, 1 epoch` trên gộp cả hai contract (`1,407` rows: `1,040` tool + `367` sql, supervised share `3.76%`, 176 steps, **26.6 phút**) và đánh giá trên đủ 60 dev tasks/contract (`k = 3`, `results/bonus/both_contracts.json`):
+
+| Mô hình | `tool (zero)` pass^3 | `tool (zero)` tok/solved | `sql (zero)` pass^3 | `sql (zero)` tok/solved | `sql (few)` pass^3 | `sql (few)` tok/solved |
+|---|---|---|---|---|---|---|
+| Base (CP3) | 0.07 (`few`: 0.27) | 14724 (`few`: 13769) | — | — | 0.17 | 1622 |
+| Adapted `tool`-only (CP2/CP3) | 1.00 | 3396 | — | — | 0.28 | 1334 |
+| Adapted `tool + sql` (Bonus 3) | 0.88 (0.8833) | 3692 | 0.90 (0.9000) | 309 | 0.72 (0.7167) | 655 |
+
+**Nhận xét & đo regression khi train cả 2 contract:**
+- Train gộp giúp `sql (zero)` nhảy vọt lên **`pass^3 = 0.90`** (`format = 1.00`, chỉ tốn **309** tok/solved — rẻ hơn 5.2× so với base `few`), nhưng đổi lại có sự đánh đổi đa nhiệm (multi-task interference) khiến `tool (zero)` giảm từ `1.00` xuống `0.88`. Ngoài ra, trên adapter đã train `sql` ở mode `zero`, việc thêm 4 ví dụ `few`-shot lại làm giảm điểm (`0.90 → 0.72`) do lệch phân phối prompt so với lúc train.
+- **Lúc này đo regression bằng gì?** Vì cả hai contract của LogiX-VN (`tool` và `sql`) đều đã vào tập train, không còn contract LogiX nào là held-out để làm regression check. Để đo catastrophic forgetting/mode collapse một cách trung thực, cần dùng **benchmark ngoài tập train**, cụ thể gồm: (1) tác vụ tổng quát ngoài domain như toán ngắn (GSM8K-mini) hoặc trắc nghiệm/QA tiếng Việt, (2) kiểm thử hội thoại mở & từ chối (xem model có bị "ám ảnh" tự gọi `<tool_call>` hoặc bọc ```` ```sql ```` cho câu hỏi đời thường không), và (3) một bộ tool/schema hoàn toàn mới chưa từng xuất hiện trong train.
+

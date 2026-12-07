@@ -1,0 +1,29 @@
+{
+ "experiment": "attention_only_vs_all_linear",
+ "k": 3,
+ "all_linear": {
+  "target": "all-linear",
+  "r": 16,
+  "alpha": 32,
+  "trainable_params": 10092544,
+  "wall_s": 1272.3,
+  "tool_pass_k": 1.0,
+  "tool_pass1": 1.0,
+  "tool_tokens_per_solved": 3396,
+  "sql_pass_k": 0.2833
+ },
+ "attn_only": {
+  "target": [
+   "q_proj",
+   "v_proj"
+  ],
+  "r": 72,
+  "alpha": 144,
+  "trainable_params": 10321920,
+  "wall_s": 1076.2,
+  "tool_pass_k": 0.95,
+  "tool_pass1": 0.9556,
+  "tool_tokens_per_solved": 3506,
+  "sql_pass_k": 0.3333
+ }
+}
