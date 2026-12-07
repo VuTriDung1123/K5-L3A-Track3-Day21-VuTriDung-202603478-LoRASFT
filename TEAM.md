@@ -4,7 +4,7 @@ Tên nhóm: Cá nhân (VuTriDung) · Lớp: L3A · Repo: K5-L3A-Track3-Day21-VuT
 
 | STT | Họ và tên | MSSV | Vai trò | Đã nộp link LMS |
 |---|---|---|---|---|
-| 1 | Vũ Trí Dũng (trưởng nhóm) | 202603478 | Thực hiện toàn bộ (cá nhân) | chưa (cập nhật thành "có" sau khi nộp link lên LMS) |
+| 1 | Vũ Trí Dũng (trưởng nhóm) | 202603478 | Thực hiện toàn bộ (cá nhân) | có |
 
 # Cá nhân
 
